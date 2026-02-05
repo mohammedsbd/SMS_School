@@ -1,0 +1,144 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  SUPER_ADMIN
+  ADMIN
+  REGISTRAR
+  TEACHER
+  STUDENT
+  PARENT
+  FINANCE
+}
+
+enum EnrollmentStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  WAITLISTED
+}
+
+model School {
+  id          String      @id @default(cuid())
+  name        String
+  address     String
+  email       String      @unique
+  phone       String
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  students    StudentProfile[]
+  enrollments Enrollment[]
+  users       User[]
+
+  @@index([email])
+}
+
+model Enrollment {
+  id              String           @id @default(cuid())
+  studentId       String
+  student         User             @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  schoolId        String
+  school          School           @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  status          EnrollmentStatus @default(PENDING)
+  academicYear    String
+  grade           Int
+  rejectionReason String?
+  documents       Json?
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  @@index([studentId])
+  @@index([schoolId])
+  @@index([status])
+}
+
+model StudentProfile {
+  id              String      @id @default(cuid())
+  userId          String      @unique
+  user            User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  schoolId        String
+  school          School      @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  studentId       String      @unique
+  rollNumber      String?
+  enrollmentStatus EnrollmentStatus @default(PENDING)
+  academicYear    String
+  className       String?
+  section         String?
+  dateOfBirth     DateTime?
+  gender          String?
+  address         String?
+  phone           String?
+  emergencyContact String?
+  guardianName    String?
+  guardianPhone   String?
+  guardianEmail   String?
+  documents       Json?
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  @@index([userId])
+  @@index([schoolId])
+  @@index([studentId])
+}
+
+model Permission {
+  id              String            @id @default(cuid())
+  name            String            @unique
+  description     String
+  module          String
+  action          String
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+  rolePermissions RolePermission[]
+  userPermissions UserPermission[]
+
+  @@index([module, action])
+}
+
+model RolePermission {
+  id            String       @id @default(cuid())
+  role          Role
+  permissionId  String
+  permission    Permission   @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  @@unique([role, permissionId])
+}
+
+model User {
+  id            String          @id @default(cuid())
+  email         String          @unique
+  password      String
+  name          String
+  role          Role            @default(STUDENT)
+  isActive      Boolean         @default(true)
+  schoolId      String?
+  school        School?         @relation(fields: [schoolId], references: [id], onDelete: SetNull)
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+  userPermissions UserPermission[]
+  studentProfile StudentProfile?
+  enrollments   Enrollment[]
+
+  @@index([email])
+  @@index([schoolId])
+}
+
+model UserPermission {
+  id            String       @id @default(cuid())
+  userId        String
+  user          User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  permissionId  String
+  permission    Permission   @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  @@unique([userId, permissionId])
+}
